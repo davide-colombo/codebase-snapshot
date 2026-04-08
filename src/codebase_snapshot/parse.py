@@ -58,21 +58,13 @@ def _collect_positional_params(args: ast.arguments) -> list[str]:
         List of formatted parameter strings.
 
     """
+    # defaults is right-aligned across posonlyargs + args combined
+    all_pos = args.posonlyargs + args.args
+    defaults_offset = len(all_pos) - len(args.defaults)
+
     params: list[str] = []
-    posonly = args.posonlyargs
-    regular = args.args
-    pos_offset = len(posonly) - len(args.posonlydefaults)
-    reg_offset = len(regular) - len(args.defaults)
-
-    for i, arg in enumerate(posonly):
-        default_idx = i - pos_offset
-        default = args.posonlydefaults[default_idx] if default_idx >= 0 else None
-        formatted = _format_arg(arg, default)
-        if formatted:
-            params.append(formatted)
-
-    for i, arg in enumerate(regular):
-        default_idx = i - reg_offset
+    for i, arg in enumerate(all_pos):
+        default_idx = i - defaults_offset
         default = args.defaults[default_idx] if default_idx >= 0 else None
         formatted = _format_arg(arg, default)
         if formatted:
@@ -192,9 +184,17 @@ def _is_dataclass_decorated(class_node: ast.ClassDef) -> bool:
 
     """
     for decorator in class_node.decorator_list:
-        unparsed = ast.unparse(decorator)
-        if unparsed in ("dataclass", "dataclasses.dataclass"):
+        # Match bare @dataclass, @dataclass(...), @dataclasses.dataclass, @dataclasses.dataclass(...)
+        if isinstance(decorator, ast.Name) and decorator.id == "dataclass":
             return True
+        if isinstance(decorator, ast.Attribute) and decorator.attr == "dataclass":
+            return True
+        if isinstance(decorator, ast.Call):
+            func = decorator.func
+            if isinstance(func, ast.Name) and func.id == "dataclass":
+                return True
+            if isinstance(func, ast.Attribute) and func.attr == "dataclass":
+                return True
     return False
 
 
