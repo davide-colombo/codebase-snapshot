@@ -26,6 +26,26 @@ def test_discover_excludes_git(sample_project: Path) -> None:
         assert ".git" not in f.parts
 
 
+def test_discover_excludes_venv_variants(sample_project: Path) -> None:
+    venv_variant = sample_project / ".venv-workbooks"
+    venv_variant.mkdir()
+    (venv_variant / "ignored.py").write_text("print('ignore me')\n")
+
+    files = discover_python_files(sample_project)
+
+    assert all(".venv-workbooks" not in f.parts for f in files)
+
+
+def test_discover_excludes_egg_info(sample_project: Path) -> None:
+    egg_info = sample_project / "my_package.egg-info"
+    egg_info.mkdir()
+    (egg_info / "ignored.py").write_text("print('ignore me')\n")
+
+    files = discover_python_files(sample_project)
+
+    assert all("my_package.egg-info" not in f.parts for f in files)
+
+
 def test_discover_custom_exclude(sample_project: Path) -> None:
     files = discover_python_files(sample_project, exclude=["utils*"])
     names = {f.name for f in files}
@@ -59,6 +79,16 @@ def test_directory_tree_structure(sample_project: Path) -> None:
     assert "my_package" in tree
     assert "pyproject.toml" in tree
     assert "__pycache__" not in tree
+
+
+def test_directory_tree_excludes_venv_variants(sample_project: Path) -> None:
+    venv_variant = sample_project / ".venv-workbooks"
+    venv_variant.mkdir()
+    (venv_variant / "ignored.py").write_text("print('ignore me')\n")
+
+    tree = build_directory_tree(sample_project)
+
+    assert ".venv-workbooks" not in tree
 
 
 def test_directory_tree_max_depth(sample_project: Path) -> None:

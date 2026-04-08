@@ -1,4 +1,4 @@
-"""Data models for codebase snapshot extraction."""
+"""Define typed data structures shared across discovery, parsing, and rendering."""
 
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -7,7 +7,7 @@ from pathlib import Path
 
 @dataclass(frozen=True)
 class FileMetadata:
-    """Filesystem metadata for a single discovered file."""
+    """Filesystem metadata captured for each discovered Python file."""
 
     relative_path: Path
     last_modified: datetime
@@ -17,7 +17,7 @@ class FileMetadata:
 
 @dataclass(frozen=True)
 class FunctionInfo:
-    """Extracted metadata for a single function or method definition."""
+    """Public function metadata captured from a parsed module."""
 
     name: str
     signature: str
@@ -26,7 +26,7 @@ class FunctionInfo:
 
 @dataclass(frozen=True)
 class DataclassFieldInfo:
-    """A single field in a dataclass."""
+    """A single dataclass field rendered when a class is marked as a dataclass."""
 
     name: str
     annotation: str
@@ -35,7 +35,7 @@ class DataclassFieldInfo:
 
 @dataclass(frozen=True)
 class ClassInfo:
-    """Extracted metadata for a single class definition."""
+    """Public class metadata captured from a parsed module."""
 
     name: str
     bases: list[str] = field(default_factory=list)
@@ -46,7 +46,7 @@ class ClassInfo:
 
 @dataclass(frozen=True)
 class ConstantInfo:
-    """A module-level constant (UPPER_SNAKE_CASE assignment)."""
+    """A module-level constant included in snapshots when it uses UPPER_SNAKE_CASE."""
 
     name: str
     value_repr: str
@@ -54,7 +54,7 @@ class ConstantInfo:
 
 @dataclass(frozen=True)
 class ModuleSnapshot:
-    """Complete structural snapshot of a single Python module."""
+    """Complete structural snapshot assembled for one parsed Python module."""
 
     docstring_first_paragraph: str | None
     functions: list[FunctionInfo] = field(default_factory=list)
@@ -64,7 +64,7 @@ class ModuleSnapshot:
 
 @dataclass(frozen=True)
 class ProjectMeta:
-    """Project-level metadata extracted from pyproject.toml."""
+    """Project metadata loaded from ``pyproject.toml`` for infrastructure reports."""
 
     name: str
     version: str

@@ -1,4 +1,4 @@
-"""AST-based static analysis and structural metadata extraction for Python modules."""
+"""Parse Python modules with AST analysis to extract snapshot-friendly structure metadata."""
 
 import ast
 import logging
@@ -9,6 +9,8 @@ from codebase_snapshot.models import ClassInfo, ConstantInfo, DataclassFieldInfo
 
 logger = logging.getLogger(__name__)
 
+# Restrict constant extraction to conventional module-level constant names so
+# regular assignments do not flood the report.
 _UPPER_SNAKE_RE = re.compile(r"^[A-Z][A-Z0-9_]+$")
 _MAX_VALUE_REPR = 80
 
@@ -58,7 +60,8 @@ def _collect_positional_params(args: ast.arguments) -> list[str]:
         List of formatted parameter strings.
 
     """
-    # defaults is right-aligned across posonlyargs + args combined
+    # `ast.arguments.defaults` is right-aligned across positional-only and
+    # regular positional parameters, so we offset indexes before pairing them.
     all_pos = args.posonlyargs + args.args
     defaults_offset = len(all_pos) - len(args.defaults)
 
@@ -112,6 +115,8 @@ def _build_signature(node: ast.FunctionDef | ast.AsyncFunctionDef) -> str:
         Signature string of the form ``(param: Type, ...) -> ReturnType``.
 
     """
+    # Rebuild the signature from the AST instead of source slices so the output
+    # stays stable even when formatting or comments differ in the original file.
     params = _collect_positional_params(node.args) + _collect_variadic_params(node.args)
     sig = f"({', '.join(params)})"
     if node.returns:
@@ -131,6 +136,8 @@ def _extract_functions(tree: ast.Module) -> list[FunctionInfo]:
     """
     functions: list[FunctionInfo] = []
     for node in ast.iter_child_nodes(tree):
+        # Only top-level function definitions belong in the module summary;
+        # methods are captured as part of their parent classes elsewhere.
         if not isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
             continue
         if node.name.startswith("_"):
@@ -159,6 +166,8 @@ def _extract_dataclass_fields(class_node: ast.ClassDef) -> list[DataclassFieldIn
     """
     fields: list[DataclassFieldInfo] = []
     for node in class_node.body:
+        # Dataclass fields are represented as annotated assignments in the class
+        # body, so other statement types do not contribute field metadata.
         if not isinstance(node, ast.AnnAssign):
             continue
         if not isinstance(node.target, ast.Name):
@@ -210,6 +219,8 @@ def _extract_classes(tree: ast.Module) -> list[ClassInfo]:
     """
     classes: list[ClassInfo] = []
     for node in ast.iter_child_nodes(tree):
+        # Ignore nested classes and private implementation details to keep the
+        # snapshot focused on the public module surface.
         if not isinstance(node, ast.ClassDef):
             continue
         if node.name.startswith("_"):

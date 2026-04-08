@@ -1,4 +1,4 @@
-"""File discovery and filesystem metadata extraction for Python projects."""
+"""Discover Python files and filesystem context used to build project snapshots."""
 
 import fnmatch
 import logging
@@ -9,33 +9,33 @@ from codebase_snapshot.models import FileMetadata
 
 logger = logging.getLogger(__name__)
 
-DEFAULT_EXCLUDES: frozenset[str] = frozenset(
-    {
-        "__pycache__",
-        ".git",
-        ".venv",
-        "venv",
-        "node_modules",
-        ".tox",
-        ".mypy_cache",
-        ".ruff_cache",
-        ".pytest_cache",
-        "*.egg-info",
-    },
+DEFAULT_EXCLUDE_PATTERNS: tuple[str, ...] = (
+    "__pycache__",
+    ".git",
+    ".venv*",
+    "venv",
+    "node_modules",
+    ".tox",
+    ".mypy_cache",
+    ".ruff_cache",
+    ".pytest_cache",
+    "*.egg-info",
 )
 
 
-def _is_excluded(name: str, patterns: frozenset[str] | set[str]) -> bool:
+def _is_excluded(name: str, patterns: tuple[str, ...] | list[str]) -> bool:
     """Check whether a directory name matches any exclusion pattern.
 
     Args:
         name: Directory or file name to check.
-        patterns: Set of glob patterns to match against.
+        patterns: Glob patterns to match against with :func:`fnmatch.fnmatch`.
 
     Returns:
         True if the name matches at least one pattern.
 
     """
+    # Pattern matching keeps default excludes effective for generated directories
+    # such as `.venv-workbooks` and `my_package.egg-info`.
     return any(fnmatch.fnmatch(name, pattern) for pattern in patterns)
 
 
@@ -44,7 +44,8 @@ def discover_python_files(root: Path, exclude: list[str] | None = None) -> list[
 
     Args:
         root: Root directory to search.
-        exclude: Additional directory name patterns to skip beyond DEFAULT_EXCLUDES.
+        exclude: Additional glob patterns to skip beyond
+            :data:`DEFAULT_EXCLUDE_PATTERNS`.
 
     Returns:
         Sorted list of absolute paths to discovered `.py` files.
@@ -57,8 +58,7 @@ def discover_python_files(root: Path, exclude: list[str] | None = None) -> list[
         msg = f"Root directory not found: {root}"
         raise FileNotFoundError(msg)
 
-    extra: set[str] = set(exclude) if exclude else set()
-    all_excludes = DEFAULT_EXCLUDES | extra
+    all_excludes = DEFAULT_EXCLUDE_PATTERNS + tuple(exclude or [])
 
     discovered: list[Path] = []
     for path in root.rglob("*.py"):
@@ -81,6 +81,9 @@ def get_file_metadata(path: Path, root: Path) -> FileMetadata:
 
     Returns:
         A :class:`~codebase_snapshot.models.FileMetadata` instance.
+
+    Raises:
+        OSError: Propagated if filesystem metadata cannot be read from ``path``.
 
     """
     stat = path.stat()
@@ -108,14 +111,14 @@ def build_directory_tree(root: Path, max_depth: int = 3, exclude: list[str] | No
     Args:
         root: Root directory to render.
         max_depth: Maximum recursion depth (root is depth 0).
-        exclude: Additional directory/file name patterns to skip.
+        exclude: Additional glob patterns to skip beyond
+            :data:`DEFAULT_EXCLUDE_PATTERNS`.
 
     Returns:
         Multi-line string with the ASCII tree.
 
     """
-    extra: set[str] = set(exclude) if exclude else set()
-    all_excludes = DEFAULT_EXCLUDES | extra
+    all_excludes = DEFAULT_EXCLUDE_PATTERNS + tuple(exclude or [])
 
     lines: list[str] = [root.name]
 
@@ -124,10 +127,13 @@ def build_directory_tree(root: Path, max_depth: int = 3, exclude: list[str] | No
             return
 
         entries = sorted(directory.iterdir(), key=lambda p: (p.is_file(), p.name.lower()))
-        # Filter hidden (except .github) and excluded entries
+        # Keep `.github` visible because repository automation often matters in a
+        # publication snapshot even though it is technically hidden.
         visible: list[Path] = []
         for entry in entries:
             name = entry.name
+            # Hidden directories are usually editor or VCS noise; `.github` is
+            # the exception because workflow configuration is often relevant.
             if name.startswith(".") and name != ".github":
                 continue
             if entry.is_dir() and _is_excluded(name, all_excludes):

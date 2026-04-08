@@ -1,4 +1,4 @@
-"""Project-level infrastructure metadata extraction for Python projects."""
+"""Load project packaging and environment metadata for infrastructure snapshots."""
 
 import importlib.metadata
 import logging
@@ -22,6 +22,9 @@ def parse_pyproject(root: Path) -> ProjectMeta | None:
     Returns:
         A :class:`~codebase_snapshot.models.ProjectMeta` instance, or ``None``
         if no ``pyproject.toml`` is found.
+
+    Raises:
+        OSError: Propagated if the file exists but cannot be read.
 
     """
     toml_path = root / "pyproject.toml"

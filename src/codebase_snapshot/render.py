@@ -1,4 +1,4 @@
-"""Markdown rendering for infrastructure and code snapshot output files."""
+"""Render project metadata and AST summaries into Markdown snapshot documents."""
 
 import logging
 import re
@@ -15,7 +15,12 @@ _PKG_SPECIFIER_RE = re.compile(r"^([A-Za-z0-9_\-]+)(.*)")
 
 
 def _now_str() -> str:
-    """Return current UTC time formatted for report headers."""
+    """Return current UTC time formatted for report headers.
+
+    Returns:
+        Timestamp string formatted for generated Markdown headers.
+
+    """
     return datetime.now(tz=UTC).strftime(_NOW_FMT)
 
 
@@ -51,6 +56,9 @@ def render_infrastructure(
         installed_versions: Mapping of package name → installed version or ``None``.
         output: Destination file path (typically ``<out_dir>/infrastructure.md``).
 
+    Returns:
+        None. The rendered Markdown is written to ``output``.
+
     """
     output.parent.mkdir(parents=True, exist_ok=True)
 
@@ -80,6 +88,8 @@ def render_infrastructure(
         "",
         "## Project metadata",
         "",
+        # Tables keep the infrastructure report compact and easy to scan when
+        # pasted into chat tools or rendered in plain Markdown viewers.
         "| Field | Value |",
         "|---|---|",
         f"| Name | {meta.name} |",
@@ -171,6 +181,8 @@ def _render_module_section(file_meta: FileMetadata, snapshot: ModuleSnapshot) ->
     ]
 
     if snapshot.docstring_first_paragraph:
+        # Blockquotes visually separate narrative docstrings from structural
+        # metadata so the summaries do not read like another list item.
         lines += ["", f"> {snapshot.docstring_first_paragraph}"]
 
     if snapshot.functions:
@@ -210,6 +222,9 @@ def render_code_snapshot(
     Args:
         modules: List of (file metadata, module snapshot) pairs, one per Python file.
         output: Destination file path (typically ``<out_dir>/code-snapshot.md``).
+
+    Returns:
+        None. The rendered Markdown is written to ``output``.
 
     """
     output.parent.mkdir(parents=True, exist_ok=True)

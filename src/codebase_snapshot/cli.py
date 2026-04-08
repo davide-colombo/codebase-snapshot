@@ -1,4 +1,4 @@
-"""Command-line interface for codebase-snapshot."""
+"""Expose the command-line entry point that orchestrates snapshot generation."""
 
 import argparse
 import logging
@@ -67,6 +67,13 @@ def main() -> None:
 
     Orchestrates file discovery, parsing, and Markdown rendering based on
     command-line arguments.
+
+    Returns:
+        None. Process results are emitted as Markdown files and log messages.
+
+    Raises:
+        SystemExit: Raised for explicit CLI exit conditions and argument parsing.
+
     """
     parser = build_parser()
     args = parser.parse_args()
@@ -86,6 +93,8 @@ def main() -> None:
     exclude: list[str] | None = args.exclude
 
     if not args.no_infra:
+        # Infrastructure output is independent from AST parsing, so it can be
+        # skipped or generated on its own without affecting code snapshots.
         meta = parse_pyproject(source_dir)
         all_deps: list[str] = list(meta.dependencies) if meta else []
         for group_deps in meta.optional_dependencies.values() if meta else []:
@@ -99,6 +108,8 @@ def main() -> None:
         logger.info("Wrote infrastructure.md (%d bytes)", size)
 
     if not args.no_code:
+        # The code snapshot path is a straight pipeline: discover files, derive
+        # filesystem metadata, parse each module, then render the combined report.
         py_files = discover_python_files(source_dir, exclude=exclude)
         modules: list[tuple[FileMetadata, ModuleSnapshot]] = []
         for py_file in py_files:
