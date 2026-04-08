@@ -1,0 +1,25 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "codebase-snapshot"
+version = "0.1.0"
+description = "Auto-generate structural snapshots of Python projects for Claude Project knowledge bases."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.11"
+authors = [{ name = "Davide Colombo" }]
+dependencies = []
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0", "ruff>=0.4"]
+
+[project.scripts]
+codebase-snapshot = "codebase_snapshot.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/codebase_snapshot"]
+
+[tool.pytest.ini_options]
+testpaths = ["src/codebase_snapshot/tests"]

@@ -1,0 +1,18 @@
+line-length = 120
+target-version = "py311"
+
+[lint]
+select = ["ALL"]
+ignore = [
+    "D203", "D213",
+    "D100",
+    "T201",
+    "S603",
+    "FBT001", "FBT002",
+    "PLR2004",
+    "ANN101", "ANN102",
+    "COM812",
+]
+
+[lint.per-file-ignores]
+"**/tests/*.py" = ["S101", "D103", "ANN"]
